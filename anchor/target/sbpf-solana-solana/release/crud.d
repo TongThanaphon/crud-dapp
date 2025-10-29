@@ -1,0 +1,1 @@
+/Users/tongthanaphon/PFT/playground/solana-bootcamp/crud-app/anchor/target/sbpf-solana-solana/release/crud.so: /Users/tongthanaphon/PFT/playground/solana-bootcamp/crud-app/anchor/programs/crud-app/src/lib.rs

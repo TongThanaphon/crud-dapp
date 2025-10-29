@@ -1,20 +1,58 @@
 'use client'
 
 import { Keypair, PublicKey } from '@solana/web3.js'
-import { useMemo } from 'react'
+import { useState } from 'react'
 import { ExplorerLink } from '../cluster/cluster-ui'
 import { useCounterProgram, useCounterProgramAccount } from './counter-data-access'
 import { ellipsify } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { Space } from 'lucide-react'
 
 export function CounterCreate() {
-  const { initialize } = useCounterProgram()
+  const { createJournalEntry } = useCounterProgram()
+  const { publicKey } = useWallet()
+
+  const [title, setTitle] = useState('')
+  const [message, setMessage] = useState('')
+
+  const isFormValid = title.trim() !== '' && message.trim() !== ''
+
+  const handleSubmit = () => {
+    if (publicKey && isFormValid) {
+      createJournalEntry.mutateAsync({ title, message, owner: publicKey })
+    }
+  }
+
+  if (!publicKey) {
+    return (
+      <div className="alert alert-warning flex justify-center">
+        <span>Please connect your wallet to create a journal entry.</span>
+      </div>
+    )
+  }
 
   return (
-    <Button onClick={() => initialize.mutateAsync(Keypair.generate())} disabled={initialize.isPending}>
-      Create {initialize.isPending && '...'}
-    </Button>
+    <div>
+      <input
+        type="text"
+        placeholder="Title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        className="input input-bordered w-full max-wxs"
+      />
+      <textarea
+        placeholder="Message"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        className="textarea textarea-bordered w-full max-w-xs mt-2"
+      />
+
+      <Button className="mt-4" onClick={handleSubmit} disabled={!isFormValid || createJournalEntry.isPending}>
+        Create Journal Entry
+      </Button>
+    </div>
   )
 }
 
@@ -52,62 +90,60 @@ export function CounterList() {
 }
 
 function CounterCard({ account }: { account: PublicKey }) {
-  const { accountQuery, incrementMutation, setMutation, decrementMutation, closeMutation } = useCounterProgramAccount({
+  const { accountQuery, updateJournalEntry, deleteJournalEntry } = useCounterProgramAccount({
     account,
   })
+  const { publicKey } = useWallet()
 
-  const count = useMemo(() => accountQuery.data?.count ?? 0, [accountQuery.data?.count])
+  const [message, setMessage] = useState('')
+  const title = accountQuery.data?.title || ''
+
+  const isFormValud = message.trim() !== ''
+
+  const handleSubmit = () => {
+    if (publicKey && isFormValud) {
+      updateJournalEntry.mutateAsync({ title, message, owner: publicKey })
+    }
+  }
+
+  if (!publicKey) {
+    return (
+      <div className="alert alert-warning flex justify-center">
+        <span>Please connect your wallet to view journal entries.</span>
+      </div>
+    )
+  }
 
   return accountQuery.isLoading ? (
     <span className="loading loading-spinner loading-lg"></span>
   ) : (
     <Card>
       <CardHeader>
-        <CardTitle>Counter: {count}</CardTitle>
-        <CardDescription>
-          Account: <ExplorerLink path={`account/${account}`} label={ellipsify(account.toString())} />
-        </CardDescription>
+        <CardTitle onClick={() => accountQuery.refetch()}>{title}</CardTitle>
+        <CardDescription>{account.toString()}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="flex gap-4">
-          <Button
-            variant="outline"
-            onClick={() => incrementMutation.mutateAsync()}
-            disabled={incrementMutation.isPending}
-          >
-            Increment
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              const value = window.prompt('Set value to:', count.toString() ?? '0')
-              if (!value || parseInt(value) === count || isNaN(parseInt(value))) {
-                return
-              }
-              return setMutation.mutateAsync(parseInt(value))
-            }}
-            disabled={setMutation.isPending}
-          >
-            Set
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => decrementMutation.mutateAsync()}
-            disabled={decrementMutation.isPending}
-          >
-            Decrement
+      <CardContent className="space-y-4">
+        <p>{accountQuery.data?.message}</p>
+        <textarea
+          placeholder="New Message"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          className="textarea textarea-bordered w-full"
+        />
+        <div className="flex space-x-2">
+          <Button onClick={handleSubmit} disabled={!isFormValud || updateJournalEntry.isPending}>
+            Update Message
           </Button>
           <Button
             variant="destructive"
             onClick={() => {
-              if (!window.confirm('Are you sure you want to close this account?')) {
-                return
+              if (accountQuery.data?.title) {
+                deleteJournalEntry.mutate(accountQuery.data.title)
               }
-              return closeMutation.mutateAsync()
             }}
-            disabled={closeMutation.isPending}
+            disabled={deleteJournalEntry.isPending}
           >
-            Close
+            Delete Entry
           </Button>
         </div>
       </CardContent>

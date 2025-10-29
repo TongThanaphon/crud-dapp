@@ -1,0 +1,1 @@
+/Users/tongthanaphon/PFT/playground/solana-bootcamp/crud-app/anchor/target/sbpf-solana-solana/release/libcounter.rlib: /Users/tongthanaphon/PFT/playground/solana-bootcamp/crud-app/anchor/programs/counter/src/lib.rs
